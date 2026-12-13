@@ -69,8 +69,7 @@ experiment/            web login interface + Flask server used to record with th
 preprocess/            filtering, segmentation and feature extraction
 preprocess_data.py     raw recordings -> per-attempt features (agg_session.csv)
 setting_a.py           Setting A (70/30 baseline)
-setting_b.py           Setting B (training-fraction sweep, with augmentation)
-setting_b_no_augment.py  Setting B without augmentation (ablation)
+setting_b.py           Setting B (training-fraction sweep; --no-augment for the ablation)
 familiarity/           temporal-drift screen and Wilcoxon baseline-vs-reduced test
 downsample/            sampling-rate analysis (resampling, checks, tables)
 utils/                 metrics, augmentation, plotting and summary tables
@@ -80,27 +79,25 @@ utils/                 metrics, augmentation, plotting and summary tables
 
 Requirements: Python 3 with `numpy`, `pandas`, `scipy`, `scikit-learn`, `statsmodels`, `matplotlib`, `seaborn` and `pyyaml`. The `experiment/` app also needs the packages in `experiment/requirements.txt`.
 
-The processed per-attempt features (`agg_session.csv`) are already in `data/`, so the experiments can be run directly:
+The per-attempt features (`agg_session.csv`) are already in `data/` and `data_resampled/`, so the experiments can be run directly. Run the commands from the repository root. Outputs go to `results/` (not committed): metrics in `results/metrics/`, Markdown tables in `results/tables/`, figures in `results/plots/`.
+
+**1. Settings A and B** (main results tables, EER vs. training size figure)
 
 ```bash
-# Main experiments
-python setting_a.py                     # Setting A
-python setting_b.py                     # Setting B
-python setting_b_no_augment.py          # augmentation ablation
-python utils/summary_tables.py          # Markdown tables -> results/tables/
-
-# Feature drift
-python familiarity/familiarity_effect.py --data-root data/genuine --out results/familiarity
-python setting_b.py --drift-reduced     # 57 drift-free features -> setting_b_fam_effect_*
-python familiarity/wilcoxon_familiarity.py
-
-# Sampling rate
-python downsample/resample_data.py --src data --out data_resampled --freqs 200 100 50 30
-python setting_b.py --data-dir data_resampled/50hz --tag _50hz   # repeat for each rate
-python downsample/frequency_tables.py --freqs 200 100 50 30
+python setting_a.py                  # 70/30 split
+python setting_b.py                  # training fraction 70% -> 10%, augmentation at <= 30%
+python setting_b.py --no-augment     # augmentation ablation (35% -> 10%)
+python utils/summary_tables.py
 ```
 
-By default all 113 features are used; `--drift-reduced` (in `setting_a.py` / `setting_b.py`) keeps only the features listed in `config/familiarity.yaml`. Each script also supports `--models`, `--seeds`, `--ratios` and `--tag`; run it with `--help` for details. Outputs are written to `results/`, which is not committed. To rebuild the features from raw exports, run `python preprocess_data.py --data_dir <raw_data_dir>`.
+**2. Drift-reduced feature set** (drift-reduced results table, Appendix)
+
+```bash
+python familiarity/familiarity_effect.py --data-root data/genuine --out results/familiarity
+python setting_b.py --drift-reduced  # 57 drift-free features from config/familiarity.yaml
+python familiarity/wilcoxon_familiarity.py --all-models
+python utils/summary_tables.py --tag fam_effect
+```
 
 ## Citation
 
