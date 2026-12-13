@@ -45,8 +45,16 @@ logger = logging.getLogger(__name__)
 
 import yaml
 
-with open("config/familiarity.yaml") as f:
-    keep_cols = yaml.safe_load(f)["keep_columns"]
+DRIFT_CONFIG = "config/familiarity.yaml"
+# Feature columns to keep; None = all 113 features (paper baseline). Set to the
+# drift-reduced subset (keep_columns in DRIFT_CONFIG) by --drift-reduced.
+FEATURES = None
+
+
+def load_drift_reduced_columns(path=DRIFT_CONFIG):
+    """Features without a significant trend across the genuine user's attempts."""
+    with open(path) as f:
+        return yaml.safe_load(f)["keep_columns"]
 
 
 # ---------------------------------------------------------------------------
@@ -188,8 +196,8 @@ def run_seed(seed, models, gen_pct, imp_pct, cv_splits, use_groups, augment=Fals
         DATA_FOLDER, gen_train_pct=gen_pct, imp_train_pct=imp_pct,
         random_state=seed, return_groups=True,
     )
-    X_train = X_train[keep_cols]
-    X_test  = X_test[keep_cols]
+    if FEATURES is not None:
+        X_train, X_test = X_train[FEATURES], X_test[FEATURES]
 
     # Augmentation (low-data ratios only), strictly after the split. Synthetic
     # rows are stacked into the training set and inner CV; the test set below is
@@ -309,6 +317,9 @@ def parse_args():
                         help="suffix added to every output file and plot folder")
     parser.add_argument("--seeds", type=int, default=len(SEEDS),
                         help="number of seeds, 0..N-1 (default: 100)")
+    parser.add_argument("--drift-reduced", action="store_true",
+                        help="use only the features kept by the temporal-drift screen "
+                             f"({DRIFT_CONFIG}); default tag: fam_effect")
     parser.add_argument("--ratios", default=None,
                         help='comma-separated train fractions, e.g. "0.7,0.1"')
     return parser.parse_args()
@@ -326,8 +337,11 @@ def select_models(models, names):
 
 
 def main():
-    global DATA_FOLDER, SEEDS, TRAIN_FRACTIONS
+    global DATA_FOLDER, SEEDS, FEATURES, TRAIN_FRACTIONS
     args = parse_args()
+    if args.drift_reduced:
+        FEATURES = load_drift_reduced_columns()
+        args.tag = args.tag or "fam_effect"
     DATA_FOLDER = args.data_dir
     SEEDS = list(range(args.seeds))
     if args.ratios:

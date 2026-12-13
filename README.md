@@ -91,6 +91,7 @@ python utils/summary_tables.py          # Markdown tables -> results/tables/
 
 # Feature drift
 python familiarity/familiarity_effect.py --data-root data/genuine --out results/familiarity
+python setting_b.py --drift-reduced     # 57 drift-free features -> setting_b_fam_effect_*
 python familiarity/wilcoxon_familiarity.py
 
 # Sampling rate
@@ -99,7 +100,7 @@ python setting_b.py --data-dir data_resampled/50hz --tag _50hz   # repeat for ea
 python downsample/frequency_tables.py --freqs 200 100 50 30
 ```
 
-Each script supports `--models`, `--seeds`, `--ratios` and `--tag`; run it with `--help` for details. Outputs are written to `results/`, which is not committed. To rebuild the features from raw exports, run `python preprocess_data.py --data_dir <raw_data_dir>`.
+By default all 113 features are used; `--drift-reduced` (in `setting_a.py` / `setting_b.py`) keeps only the features listed in `config/familiarity.yaml`. Each script also supports `--models`, `--seeds`, `--ratios` and `--tag`; run it with `--help` for details. Outputs are written to `results/`, which is not committed. To rebuild the features from raw exports, run `python preprocess_data.py --data_dir <raw_data_dir>`.
 
 ## Citation
 

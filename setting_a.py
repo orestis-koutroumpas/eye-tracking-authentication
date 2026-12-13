@@ -47,8 +47,16 @@ logger = logging.getLogger(__name__)
 
 import yaml
 
-with open("config/familiarity.yaml") as f:
-    keep_cols = yaml.safe_load(f)["keep_columns"]
+DRIFT_CONFIG = "config/familiarity.yaml"
+# Feature columns to keep; None = all 113 features (paper baseline). Set to the
+# drift-reduced subset (keep_columns in DRIFT_CONFIG) by --drift-reduced.
+FEATURES = None
+
+
+def load_drift_reduced_columns(path=DRIFT_CONFIG):
+    """Features without a significant trend across the genuine user's attempts."""
+    with open(path) as f:
+        return yaml.safe_load(f)["keep_columns"]
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -141,8 +149,8 @@ def run_seed(seed, models):
         random_state=seed,
         return_groups=True,
     )
-    X_train = X_train[keep_cols]
-    X_test  = X_test[keep_cols]
+    if FEATURES is not None:
+        X_train, X_test = X_train[FEATURES], X_test[FEATURES]
     
     cv = StratifiedGroupKFold(n_splits=CV_SPLITS, shuffle=True, random_state=seed)
     fit_groups = groups_train
@@ -268,6 +276,9 @@ def parse_args():
                         help="suffix added to every output file and plot folder")
     parser.add_argument("--seeds", type=int, default=len(SEEDS),
                         help="number of seeds, 0..N-1 (default: 100)")
+    parser.add_argument("--drift-reduced", action="store_true",
+                        help="use only the features kept by the temporal-drift screen "
+                             f"({DRIFT_CONFIG}); default tag: fam_effect")
     return parser.parse_args()
 
 
@@ -284,8 +295,11 @@ def select_models(models, names):
 
 
 def main():
-    global DATA_FOLDER, SEEDS
+    global DATA_FOLDER, SEEDS, FEATURES
     args = parse_args()
+    if args.drift_reduced:
+        FEATURES = load_drift_reduced_columns()
+        args.tag = args.tag or "fam_effect"
     DATA_FOLDER = args.data_dir
     SEEDS = list(range(args.seeds))
     sfx = f"_{args.tag}" if args.tag else ""
