@@ -1,138 +1,120 @@
-# Eye Tracking Authentication
+# Gaze-based Biometrics for Multifactor Authentication
 
-This repository contains work from my thesis titled
-**"Study and Development of a Secure Authentication System Using Eye Tracking."**
+Code and data for the paper
+
+> **Gaze-based Biometrics for Multifactor Authentication: Evaluating Impostor Rejection Under Limited Enrollment Data**
+> O. Koutroumpas, I. Katoikos, C. A. Fidas — University of Patras. *Submitted to IEEE Access.*
+
+The work started as a diploma thesis at the University of Patras (*"Study and Development of a Secure Authentication System Using Eye Tracking"*).
 
 ## Overview
 
-This thesis investigates the use of **eye movements and physiological eye features** as an additional security layer for authentication systems.
+Username–password login checks the credential, not the person who types it. This project tests whether **eye movements recorded while a user types the password** can serve as a **passive second factor**. The goal is to reject an impostor who already has the correct credentials, without adding a separate authentication task.
 
-Traditional authentication methods such as passwords and PINs are widely used but remain vulnerable to attacks and credential compromise. Biometric authentication methods offer improved security, as biometric traits are generally more difficult to steal or spoof. Eye movements represent a form of **behavioral biometrics** and are closely linked to perception and cognition, making them difficult to consciously control or imitate.
+- **Threat model:** the impostor knows the valid username and password.
+- **Stimulus:** typing the credentials itself, with no dedicated gaze task.
+- **Focus:** how performance changes as **enrollment data become scarce**.
 
-The core hypothesis of this research is that **genuine users** entering their credentials exhibit eye movement patterns that differ from those of **impostors**, even when both use the same valid credentials.
+The study is a **single-subject feasibility study**. It characterizes one per-user verifier; it does not estimate performance across a population of users.
 
----
+## Dataset
 
-## Methodology
-
-Eye-tracking data were collected during password-entry tasks from both genuine users and impostors. Each recording is preprocessed and reduced to one feature vector per session (`preprocess_data.py` → per-session aggregated features), combining eye-movement statistics and physiological eye characteristics. Authentication is framed as a binary classification problem: **genuine = 1**, **impostor = 0**.
-
-Four classifiers are evaluated:
-
-- Logistic Regression
-- Linear Support Vector Machine (Linear SVM)
-- Support Vector Machine with RBF kernel (RBF SVM)
-- Random Forest
-
-### Model pipeline
-
-Every model is trained as a single scikit-learn `Pipeline`:
-
-```
-StandardScaler  →  RFE feature selection  →  classifier
-```
-
-- **Scaling** is fit inside each cross-validation fold, so no test-fold statistics leak into selection or training.
-- **Feature selection** uses **Recursive Feature Elimination (RFE)** driven by a fast linear ranker (`LinearSVC`, dropping 10% of features per step). The same linear ranker is used regardless of the final classifier, so all models share one consistent feature ranking. The target subset size (`10 / 20 / 40 / 80` features) is itself a tuned hyperparameter.
-- **Hyperparameters** (the subset size plus each model's own grid) are selected by a nested `GridSearchCV` that **optimizes the Equal Error Rate (EER)** on continuous scores.
-- **Cross-validation** uses `StratifiedGroupKFold`, grouped by impostor user, so no subject appears on both sides of a fold.
-
-### Evaluation metrics
-
-All metrics are derived from each model's continuous scores on the held-out test set and reported in percent:
-
-| Metric | Meaning |
+| | |
 | --- | --- |
-| **EER** | Equal Error Rate — operating point where FAR = FRR (primary objective) |
-| **FAR** | False Acceptance Rate (impostor accepted), at the EER threshold |
-| **FRR** | False Rejection Rate (genuine rejected), at the EER threshold |
-| **AUC** | Area under the ROC curve (threshold-free ranking quality) |
-| **FAR @ FRR=1%** | Residual security risk when user friction is fixed at 1% rejections |
+| Eye tracker | Pupil Labs Neon (head-worn), 200 Hz |
+| Participants | 19 (1 genuine user, 18 impostors) |
+| Attempts | 238 in total: 119 genuine + 119 impostor (7 per impostor, 7 lost to data loss) |
+| Credentials | Fixed and shared by all participants |
+| Features | 113 per attempt: fixation, saccade, physiological (pupil, eyelid, inter-pupil distance) and blink features, summarized with median, skewness, kurtosis, CV and MAD |
 
-Each experiment is repeated over **100 random splits (seeds)**; results are summarized as **mean [95% bootstrap CI]** (and median [IQR]) per model.
+Gaze directed at the credential note placed below the keyboard is removed, so the features describe credential entry only. The data are de-identified and released with the participants' consent.
 
----
+## Method
 
-## Experimental Setup and Results
+Authentication is treated as binary classification (genuine = 1, impostor = 0).
 
-Two experimental settings are examined. The `results/` outputs are **not committed** to the repository — they are produced by running the scripts (see [Reproducing the results](#reproducing-the-results)). The headline tables below are reproduced from a representative run.
+- **Pipeline:** `StandardScaler → RFE (Linear SVM ranker) → classifier`, tuned with a grouped inner cross-validation that minimizes the **EER**. The number of selected features (10/20/40/80) is one of the tuned hyperparameters.
+- **Classifiers:** Logistic Regression, Linear SVM, RBF SVM, Random Forest and MLP.
+- **Splits:** subject-independent on the impostor side, so test impostors are never seen in training. Every experiment is repeated over **100 seeds** and reported as mean [95% bootstrap CI].
+- **Metrics:** EER (primary), FAR and FRR at the EER threshold, ROC AUC, and FAR @ FRR = 1%.
+- **Setting A:** a 70/30 train/test split, used as the baseline.
+- **Setting B:** the training fraction is reduced from 70% to 10%. At 30% and below, the training folds are augmented with Gaussian noise (3 copies per sample).
 
-### Setting A — idealized condition (70/30 split)
+## Results (summary)
 
-A conventional 70% train / 30% test split. All four models are strong; the linear models and the RBF SVM are statistically tied at the top.
+**Mean EER (%) over 100 seeds**, by training fraction. The 70% column is Setting A.
 
-_Values in %, mean [95% bootstrap CI]. FAR/FRR at the EER threshold; AUC higher is better._
+| Model | 70% | 50% | 30% | 15% | 10% |
+| --- | --- | --- | --- | --- | --- |
+| Linear SVM | **0.89** | 2.27 | 4.32 | 8.72 | 15.89 |
+| Logistic Regression | 1.23 | 2.78 | 4.52 | 8.57 | 15.94 |
+| MLP | 1.16 | 2.21 | 4.32 | 8.56 | 15.91 |
+| RBF SVM | 1.21 | **2.04** | **3.14** | **4.22** | **6.82** |
+| Random Forest | 2.52 | 3.87 | 5.35 | 9.11 | 13.74 |
 
-| Model | EER | FAR | FRR | AUC | FAR @ FRR=1% | n_features | hyperparameters |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Linear SVM | 1.19 [0.85-1.56] | 1.36 [1.00-1.74] | 1.03 [0.69-1.39] | 99.84 [99.75-99.91] | 1.99 [1.35-2.72] | 40 | C=0.01, n_features_to_select=40 |
-| RBF SVM | 1.19 [0.83-1.58] | 1.21 [0.81-1.65] | 1.17 [0.83-1.53] | 99.89 [99.84-99.93] | 2.72 [1.79-3.80] | 20 | C=0.1, gamma=scale, n_features_to_select=10 |
-| Logistic Regression | 1.53 [1.14-1.98] | 1.84 [1.37-2.37] | 1.22 [0.86-1.64] | 99.71 [99.56-99.83] | 3.20 [2.23-4.38] | 40 | C=0.01, n_features_to_select=40 |
-| Random Forest | 2.77 [2.26-3.30] | 2.76 [2.21-3.34] | 2.78 [2.28-3.31] | 99.64 [99.55-99.73] | 7.67 [6.00-9.52] | 20 | max_depth=None, n_estimators=100, n_features_to_select=10 |
+- **Plenty of enrollment data:** at 70% training, every model has an EER of 0.89–2.52% and an AUC above 99.6%.
+- **Scarce enrollment data:** the **RBF SVM** degrades most gracefully. It reaches an EER of **4.22%** with only 17 genuine training attempts (15%), while the linear models and the MLP are at about 8.6%.
+- **Feature drift:** 56 of the 113 features change across the genuine user's attempts (OLS trend, Benjamini–Hochberg q < 0.05). After those features are removed, the RBF SVM still reaches an EER of 2.45% at 70% training and 6.59% at 15%. Authentication therefore does not rely only on features that change with practice.
+- **Sampling rate:** resampling the recordings to 100, 50 and 30 Hz raises the EER moderately (+0.7 to 1.8 points for the RBF SVM at 30 Hz) and leaves the ranking of the models unchanged.
 
-### Setting B — realistic condition (how little training data is enough?)
+The full per-metric tables and the statistical tests are in the paper.
 
-The same fraction is applied to genuine sessions and impostor users across a sweep from 70% down to 10%. Ratios where the training set is no larger than the test set (**50% and below**) are augmented with Gaussian-noise copies (3 synthetic copies per class, applied to training rows only, after the split). The EER-vs-training-size table locates the smallest training fraction at which each model stays reliable.
+## Repository structure
 
-**EER (%), mean [95% bootstrap CI]:**
-
-| train % | Linear SVM | Logistic Regression | RBF SVM | Random Forest |
-| --- | --- | --- | --- | --- |
-| 70 | 1.19 [0.85-1.56] | 1.53 [1.14-1.98] | 1.19 [0.83-1.58] | 2.77 [2.26-3.30] |
-| 60 | 1.49 [1.13-1.90] | 1.84 [1.45-2.27] | 1.29 [0.97-1.64] | 3.02 [2.51-3.54] |
-| 50 | 2.07 [1.65-2.53] | 2.36 [1.93-2.81] | 1.68 [1.36-2.01] | 3.53 [3.00-4.09] |
-| 45 | 2.53 [2.11-2.96] | 2.57 [2.16-3.02] | 1.84 [1.43-2.28] | 3.77 [3.24-4.31] |
-| 40 | 3.20 [2.69-3.74] | 3.22 [2.73-3.73] | 2.30 [1.88-2.75] | 4.13 [3.63-4.65] |
-| 35 | 3.46 [2.97-3.97] | 3.88 [3.35-4.45] | 2.77 [2.34-3.22] | 4.84 [4.28-5.42] |
-| 30 | 3.42 [2.96-3.89] | 3.47 [3.04-3.93] | 2.83 [2.43-3.25] | 5.08 [4.60-5.56] |
-| 25 | 5.28 [4.41-6.25] | 5.34 [4.50-6.28] | 3.20 [2.80-3.62] | 5.80 [5.31-6.33] |
-| 20 | 6.63 [5.71-7.62] | 6.58 [5.71-7.48] | 3.79 [3.35-4.24] | 6.79 [6.14-7.46] |
-| 15 | 7.99 [6.83-9.24] | 7.76 [6.62-8.99] | 3.82 [3.36-4.33] | 8.33 [7.37-9.35] |
-| 10 | 16.08 [14.20-18.06] | 16.20 [14.28-18.21] | 6.94 [6.14-7.81] | 14.24 [12.76-15.90] |
-
-The full per-metric breakdown (FAR, FRR, AUC, FAR @ FRR=1%) and the most-common hyperparameters per ratio are written to `results/tables/setting_b_summary.md` when you run the scripts. The **RBF SVM degrades most gracefully**, holding an EER below ~7% even at the smallest 10% training fraction, where the linear models climb above 16%.
-
-**Training-set composition by ratio:**
-
-| train % | genuine | impostor sessions | impostor users | total train | augmented | total after aug |
-| --- | --- | --- | --- | --- | --- | --- |
-| 70 | 83 | 79 | 12 | 162 | no | 162 |
-| 60 | 71 | 66 | 10 | 137 | no | 137 |
-| 50 | 59 | 59 | 9 | 118 | yes | 472 |
-| 45 | 53 | 52 | 8 | 105 | yes | 420 |
-| 40 | 47 | 46 | 7 | 93 | yes | 372 |
-| 35 | 41 | 40 | 6 | 81 | yes | 324 |
-| 30 | 35 | 33 | 5 | 68 | yes | 272 |
-| 25 | 29 | 27 | 4 | 56 | yes | 224 |
-| 20 | 23 | 20 | 3 | 43 | yes | 172 |
-| 15 | 17 | 14 | 2 | 31 | yes | 124 |
-| 10 | 11 | 7 | 1 | 18 | yes | 72 |
-
----
+```
+data/                  per-attempt recordings (genuine/, impostors/user_*/), incl. agg_session.csv
+data_resampled/        the same recordings resampled to 200/100/50/30 Hz
+config/                params.yml (feature list), familiarity.yaml (drift screen), resample.yml
+experiment/            web login interface + Flask server used to record with the Neon tracker
+preprocess/            filtering, segmentation and feature extraction
+preprocess_data.py     raw recordings -> per-attempt features (agg_session.csv)
+setting_a.py           Setting A (70/30 baseline)
+setting_b.py           Setting B (training-fraction sweep, with augmentation)
+setting_b_no_augment.py  Setting B without augmentation (ablation)
+familiarity/           temporal-drift screen and Wilcoxon baseline-vs-reduced test
+downsample/            sampling-rate analysis (resampling, checks, tables)
+utils/                 metrics, augmentation, plotting and summary tables
+```
 
 ## Reproducing the results
 
-The `results/` directory is generated, not committed. Starting from the raw recordings, run the preprocessing step first to build the per-session feature dataset, then run the experiments:
+Requirements: Python 3 with `numpy`, `pandas`, `scipy`, `scikit-learn`, `statsmodels`, `matplotlib`, `seaborn` and `pyyaml`. The `experiment/` app also needs the packages in `experiment/requirements.txt`.
+
+The processed per-attempt features (`agg_session.csv`) are already in `data/`, so the experiments can be run directly:
 
 ```bash
-python preprocess_data.py --data_dir data/raw_data   # raw recordings -> per-session features
-python setting_a.py              # idealized 70/30 split -> results/metrics/setting_a_*.csv
-python setting_b.py              # training-size sweep    -> results/metrics/setting_b_*.csv
-python utils/summary_tables.py   # render Markdown tables -> results/tables/*.md
+# Main experiments
+python setting_a.py                     # Setting A
+python setting_b.py                     # Setting B
+python setting_b_no_augment.py          # augmentation ablation
+python utils/summary_tables.py          # Markdown tables -> results/tables/
+
+# Feature drift
+python familiarity/familiarity_effect.py --data-root data/genuine --out results/familiarity
+python familiarity/wilcoxon_familiarity.py
+
+# Sampling rate
+python downsample/resample_data.py --src data --out data_resampled --freqs 200 100 50 30
+python setting_b.py --data-dir data_resampled/50hz --tag _50hz   # repeat for each rate
+python downsample/frequency_tables.py --freqs 200 100 50 30
 ```
 
-`preprocess_data.py` must be run first — the experiment scripts consume the aggregated features it produces. Raw per-seed records and aggregated summaries are then written under `results/metrics/`, and the formatted Markdown tables shown above under `results/tables/`.
+Each script supports `--models`, `--seeds`, `--ratios` and `--tag`; run it with `--help` for details. Outputs are written to `results/`, which is not committed. To rebuild the features from raw exports, run `python preprocess_data.py --data_dir <raw_data_dir>`.
 
----
+## Citation
 
-## Conclusions
+If you use this code or data, please cite the paper (citation will be updated on publication) and the archived release:
 
-The results demonstrate that eye movement features captured during password entry contain **discriminative information** capable of distinguishing genuine users from impostors. Under an idealized split all models reach an EER around 1–3%, and even with as little as 10% of the data for training the RBF SVM keeps the EER below ~7%. These findings support the feasibility of **eye tracking as a complementary authentication factor** to enhance the security of traditional password-based systems.
-
-This work provides a foundation for further research into the use of behavioral biometrics in secure authentication systems.
-
----
+```bibtex
+@misc{koutroumpas2026eyetracking,
+  author       = {Koutroumpas, Orestis},
+  title        = {Passive Eye-Movement Biometrics for Credential-Entry Authentication Under Scarce Enrollment: A Single-Subject Feasibility Study},
+  year         = {2026},
+  howpublished = {Zenodo},
+  doi          = {10.5281/zenodo.24628564}
+}
+```
 
 ## License
 
-This project is provided for academic and research purposes.
+Released under the [MIT License](LICENSE).
