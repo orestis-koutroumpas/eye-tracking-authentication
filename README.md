@@ -27,7 +27,7 @@ The study is a **single-subject feasibility study**. It characterizes one per-us
 | Credentials | Fixed and shared by all participants |
 | Features | 113 per attempt: fixation, saccade, physiological (pupil, eyelid, inter-pupil distance) and blink features, summarized with median, skewness, kurtosis, CV and MAD |
 
-Gaze directed at the credential note placed below the keyboard is removed, so the features describe credential entry only. The data are de-identified and released with the participants' consent.
+Gaze directed at the credential note placed below the keyboard is removed, so the features describe credential entry only. The data are de-identified and released with the participants' consent. See [`data/README.md`](data/README.md) for the file layout and columns.
 
 ## Method
 
@@ -114,4 +114,5 @@ python utils/summary_tables.py --tag fam_effect
 
 ## License
 
-Released under the [MIT License](LICENSE).
+- **Code:** [MIT License](LICENSE).
+- **Data** (`data/`, `data_resampled/`): [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). You may share and adapt the data for any purpose, provided you give appropriate credit.
