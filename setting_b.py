@@ -13,7 +13,9 @@ Inner CV adapts per ratio: with fewer impostor users the grouped CV uses fewer
 folds (and falls back to plain stratified CV at one impostor user).
 
 Usage:
-    python setting_b.py
+    python setting_b.py                   # Setting B, as in the paper
+    python setting_b.py --no-augment      # augmentation ablation (ratios 35-10%)
+    python setting_b.py --drift-reduced   # drift-reduced feature set
 """
 
 import argparse
@@ -72,9 +74,12 @@ TRAIN_FRACTIONS = [0.7, 0.6, 0.5, 0.45, 0.4, 0.35, 0.3, 0.25, 0.2, 0.15, 0.1]
 AUGMENT_MAX_TRAIN_FRAC = 0.34
 N_AUG_COPIES = 3
 AUG_NOISE_SCALE = 0.005   # noise std = AUG_NOISE_SCALE * per-feature class std
+# --no-augment (augmentation ablation): augmentation is switched off at every
+# ratio, and by default only the low-data ratios, where it would apply, are run.
+NO_AUGMENT_FRACTIONS = [0.35, 0.3, 0.25, 0.2, 0.15, 0.1]
 SEEDS = list(range(100))
 METRICS = ["EER", "FAR", "FRR", "AUC", "FAR_at_FRR1"]
-RESULTS_DIR = "results/metrics/comparison"
+RESULTS_DIR = "results/metrics"
 
 # EER must be scored on continuous scores; predict_proba where available, else
 # decision_function (LinearSVC / RBF SVM without probability=True).
@@ -322,6 +327,9 @@ def parse_args():
                              f"({DRIFT_CONFIG}); default tag: fam_effect")
     parser.add_argument("--ratios", default=None,
                         help='comma-separated train fractions, e.g. "0.7,0.1"')
+    parser.add_argument("--no-augment", action="store_true",
+                        help="augmentation ablation: no Gaussian-noise augmentation at any "
+                             "ratio; outputs setting_b_no_augment_*; default ratios 0.35-0.1")
     return parser.parse_args()
 
 
@@ -346,10 +354,15 @@ def main():
     SEEDS = list(range(args.seeds))
     if args.ratios:
         TRAIN_FRACTIONS = [float(r) for r in args.ratios.split(",")]
+    elif args.no_augment:
+        TRAIN_FRACTIONS = NO_AUGMENT_FRACTIONS
     sfx = f"_{args.tag}" if args.tag else ""
+    # Output name stem: setting_b{sfx}_* or, for the ablation, setting_b_no_augment{sfx}_*
+    stem = "setting_b_no_augment" if args.no_augment else "setting_b"
+    title = "SETTING B (no augment)" if args.no_augment else "SETTING B"
     models = select_models(get_models(), args.models)
     logger.info(
-        f"Setting B | ratios={[f'{int(f*100)}/{int((1-f)*100)}' for f in TRAIN_FRACTIONS]} "
+        f"{title} | ratios={[f'{int(f*100)}/{int((1-f)*100)}' for f in TRAIN_FRACTIONS]} "
         f"| models={list(models)} | seeds={len(SEEDS)}"
     )
 
@@ -357,7 +370,7 @@ def main():
     ratio_counts, ratio_aug = {}, {}  # per train_pct: composition + augment flag
     for frac in TRAIN_FRACTIONS:
         cv_splits, use_groups, n_imp_users, min_class, c = ratio_settings(frac)
-        augment = frac <= AUGMENT_MAX_TRAIN_FRAC
+        augment = frac <= AUGMENT_MAX_TRAIN_FRAC and not args.no_augment
         ratio_counts[round(frac * 100)] = c
         ratio_aug[round(frac * 100)] = augment
         logger.info(
@@ -393,10 +406,10 @@ def main():
 
     results = pd.DataFrame(all_records)
     os.makedirs(RESULTS_DIR, exist_ok=True)
-    results.to_csv(os.path.join(RESULTS_DIR, f"setting_b{sfx}_per_seed.csv"), index=False)
+    results.to_csv(os.path.join(RESULTS_DIR, f"{stem}{sfx}_per_seed.csv"), index=False)
 
     summary = aggregate(results)
-    summary.to_csv(os.path.join(RESULTS_DIR, f"setting_b{sfx}_summary.csv"), index=False)
+    summary.to_csv(os.path.join(RESULTS_DIR, f"{stem}{sfx}_summary.csv"), index=False)
 
     # Per-ratio training set composition (saved next to the metrics CSVs).
     n_aug = 1 + N_AUG_COPIES
@@ -415,10 +428,10 @@ def main():
             "total_after_aug": total * n_aug if ratio_aug[pct] else total,
         })
     pd.DataFrame(comp_rows).to_csv(
-        os.path.join(RESULTS_DIR, f"setting_b{sfx}_train_composition.csv"), index=False
+        os.path.join(RESULTS_DIR, f"{stem}{sfx}_train_composition.csv"), index=False
     )
 
-    logger.info("======== SETTING B: training set composition by ratio ========")
+    logger.info(f"======== {title}: training set composition by ratio ========")
     for frac in TRAIN_FRACTIONS:
         pct = round(frac * 100)
         c = ratio_counts[pct]
@@ -429,7 +442,7 @@ def main():
             f"{' | augmented' if ratio_aug[pct] else ''}"
         )
 
-    logger.info("======== SETTING B: EER mean [95% CI] by ratio ========")
+    logger.info(f"======== {title}: EER mean [95% CI] by ratio ========")
     for pct, g in summary.groupby("train_pct", sort=False):
         line = "  ".join(
             f"{r['model']}: {r['EER_mean']:.2f} [{r['EER_ci_lo']:.2f}-{r['EER_ci_hi']:.2f}]"
@@ -437,7 +450,7 @@ def main():
         )
         logger.info(f"  train {pct:>3}% | {line}")
 
-    logger.info("======== SETTING B: hyperparameters (mode over seeds) by ratio ========")
+    logger.info(f"======== {title}: hyperparameters (mode over seeds) by ratio ========")
     for pct, g in summary.groupby("train_pct", sort=False):
         logger.info(f"  train {pct:>3}%")
         for _, r in g.iterrows():
@@ -451,13 +464,13 @@ def main():
         long["ci_hi"] = summary[f"{metric}_ci_hi"]
         plot_metric_vs_trainsize(
             long, metric=metric, lower_better=(metric != "AUC"),
-            save_path=results_path(f"setting_b{sfx}", f"{metric.lower()}_vs_trainsize.png"),
+            save_path=results_path(f"{stem}{sfx}", f"{metric.lower()}_vs_trainsize.png"),
         )
 
     # Feature-selection frequency heatmap (one per model): how often each
     # feature is picked by RFE across the 100 seeds, per training ratio.
     plot_feature_selection_frequency(
-        results, save_path=results_path(f"setting_b{sfx}", "setting_b_features.png")
+        results, save_path=results_path(f"{stem}{sfx}", "setting_b_features.png")
     )
 
 

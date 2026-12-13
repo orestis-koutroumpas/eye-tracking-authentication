@@ -5,20 +5,23 @@ Reads the per-setting summary CSVs written by setting_a.py / setting_b.py and
 renders compact Markdown tables (mean [95% CI]) suitable for a report or README.
 
 Reads:
-    results/metrics/setting_a_summary.csv             per-model, MultiIndex (metric, stat)
-    results/metrics/setting_b_summary.csv             per train_pct x model, flat columns
-    results/metrics/setting_b_summary_no_augment.csv  same layout, no augmentation
+    results/metrics/setting_a<tag>_summary.csv             per-model, MultiIndex (metric, stat)
+    results/metrics/setting_b<tag>_summary.csv             per train_pct x model, flat columns
+    results/metrics/setting_b<tag>_train_composition.csv   train-set composition by ratio
+    results/metrics/setting_b_no_augment<tag>_summary.csv  same layout, no augmentation
 
-Writes (and prints):
+Writes (and prints), each name with the same <tag> suffix:
     results/tables/setting_a_summary.md               one row per model
     results/tables/setting_b_summary.md               one table per metric, train_pct x model
     results/tables/setting_b_train_composition.md     train-set composition by ratio
     results/tables/setting_b_augment_comparison.md    EER augment vs no-augment (train < 35%)
 
 Usage:
-    python utils/summary_tables.py
+    python utils/summary_tables.py                  # baseline (all features)
+    python utils/summary_tables.py --tag fam_effect # drift-reduced runs
 """
 
+import argparse
 import ast
 import logging
 import os
@@ -35,6 +38,8 @@ logger = logging.getLogger(__name__)
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 METRICS_DIR = os.path.join(REPO_ROOT, "results", "metrics")
 TABLES_DIR = os.path.join(REPO_ROOT, "results", "tables")
+# Run tag, as passed to --tag of the setting scripts ("" or "_<tag>"); set in main().
+SFX = ""
 
 # Metrics shared by both settings, in display order, with human-readable labels.
 # All are percentages; for AUC higher is better, for the rest lower is better.
@@ -80,7 +85,10 @@ def build_setting_a_table():
     setting_a_summary.csv has a two-row (metric, stat) column header and the
     model name as the index; rows are pre-sorted by EER mean (best first).
     """
-    path = os.path.join(METRICS_DIR, "setting_a_famil_effect_summary.csv")
+    path = os.path.join(METRICS_DIR, f"setting_a{SFX}_summary.csv")
+    if not os.path.exists(path):
+        logger.warning(f"Skipping Setting A table: {path} not found")
+        return None
     df = pd.read_csv(path, header=[0, 1], index_col=0)
     has_params = ("best_params", "mode") in df.columns
 
@@ -109,7 +117,7 @@ def build_setting_b_tables():
     <METRIC>_mean / _ci_lo / _ci_hi columns. Train fractions are shown largest
     first so the tables read from most to least training data.
     """
-    path = os.path.join(METRICS_DIR, "setting_b_summary.csv")
+    path = os.path.join(METRICS_DIR, f"setting_b{SFX}_summary.csv")
     df = pd.read_csv(path)
 
     models = list(dict.fromkeys(df["model"]))  # order of first appearance
@@ -157,7 +165,7 @@ def build_setting_b_composition_table():
     sessions and impostor users go into training at each ratio, and whether
     Gaussian-noise augmentation was applied (with the resulting sample count).
     """
-    path = os.path.join(METRICS_DIR, "setting_b_train_composition.csv")
+    path = os.path.join(METRICS_DIR, f"setting_b{SFX}_train_composition.csv")
     df = pd.read_csv(path).sort_values("train_pct", ascending=False)
 
     headers = [
@@ -174,9 +182,8 @@ def build_setting_b_composition_table():
     ]
 
     title = "## Setting B - training set composition by ratio"
-    note = ("_Counts of training samples per train %. Ratios of 50% and below "
-            "(train no larger than test) are augmented with 3 Gaussian-noise "
-            "copies per class (4x)._")
+    note = ("_Counts of training samples per train %. Ratios of 30% and below "
+            "are augmented with 3 Gaussian-noise copies per sample (4x)._")
     return "\n\n".join([title, note, _md_table(headers, rows)])
 
 
@@ -188,8 +195,8 @@ def build_augment_comparison_table():
     Δ EER = aug − no_aug: negative means augmentation helped (lower EER),
     positive means it hurt.
     """
-    aug_path = os.path.join(METRICS_DIR, "comparison/setting_b_fam_comparison_summary.csv")
-    no_aug_path = os.path.join(METRICS_DIR, "setting_b_no_augment_summary.csv")
+    aug_path = os.path.join(METRICS_DIR, f"setting_b{SFX}_summary.csv")
+    no_aug_path = os.path.join(METRICS_DIR, f"setting_b_no_augment{SFX}_summary.csv")
 
     if not os.path.exists(aug_path) or not os.path.exists(no_aug_path):
         logger.warning(
@@ -248,13 +255,22 @@ def _write(name, content):
 
 
 def main():
-    _write("setting_a_summary.md", build_setting_a_table())
-    _write("setting_b_summary.md", build_setting_b_tables())
-    _write("setting_b_train_composition.md", build_setting_b_composition_table())
+    global SFX
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--tag", default="", help="run tag used with the setting scripts")
+    tag = parser.parse_args().tag
+    SFX = f"_{tag}" if tag else ""
+
+    setting_a = build_setting_a_table()
+    if setting_a is not None:
+        _write(f"setting_a{SFX}_summary.md", setting_a)
+    _write(f"setting_b{SFX}_summary.md", build_setting_b_tables())
+    _write(f"setting_b{SFX}_train_composition.md", build_setting_b_composition_table())
 
     comparison = build_augment_comparison_table()
     if comparison is not None:
-        _write("setting_b_augment_comparison.md", comparison)
+        _write(f"setting_b{SFX}_augment_comparison.md", comparison)
 
 
 if __name__ == "__main__":
