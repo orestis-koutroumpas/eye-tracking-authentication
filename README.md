@@ -65,6 +65,7 @@ The full per-metric tables and the statistical tests are in the paper.
 data/                  per-attempt recordings (genuine/, impostors/user_*/), incl. agg_session.csv
 data_resampled/        the same recordings resampled to 200/100/50/30 Hz
 config/                params.yml (feature list), familiarity.yaml (drift screen), resample.yml
+requirements.txt       pinned analysis dependencies
 experiment/            web login interface + Flask server used to record with the Neon tracker
 preprocess/            filtering, segmentation and feature extraction
 preprocess_data.py     raw recordings -> per-attempt features (agg_session.csv)
@@ -75,15 +76,21 @@ downsample/            sampling-rate analysis (resampling, checks, tables)
 utils/                 metrics, augmentation, plotting and summary tables
 ```
 
-## Reproducing the results
+## Installation
 
-Requirements: Python 3.12 and the pinned packages in `requirements.txt`. Results were produced with these versions; other versions, especially of scikit-learn, may give slightly different numbers.
+Requirements: **Python 3.12** and the packages in `requirements.txt`. The versions are pinned to those used for the paper; other versions, especially of scikit-learn, may give slightly different numbers.
 
 ```bash
+git clone https://github.com/orestis-koutroumpas/eye-tracking-authentication.git
+cd eye-tracking-authentication
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-The recording app in `experiment/` (only needed to collect new data with a Neon tracker) has its own `experiment/requirements.txt`.
+The recording app in `experiment/` is only needed to collect new data with a Neon eye tracker. It has its own requirements: `pip install -r experiment/requirements.txt`.
+
+## Reproducing the results
 
 The per-attempt features (`agg_session.csv`) are already in `data/` and `data_resampled/`, so the experiments can be run directly. Run the commands from the repository root. Outputs go to `results/` (not committed): metrics in `results/metrics/`, Markdown tables in `results/tables/`, figures in `results/plots/`.
 
