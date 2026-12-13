@@ -1,0 +1,38 @@
+# Hidden files and folders (.idea, .vscode, .venv, .DS_Store, ...), except this file
+.*
+.*/**
+!.gitignore
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*.so
+
+# Virtual environments
+venv/
+env/
+
+# Generated results
+results/*
+
+# Raw-export files not released with the dataset
+# Genuine recordings
+data/genuine/*/world_timestamps.csv
+data/genuine/*/template.csv
+data/genuine/*/scene_camera.json
+data/genuine/*/info.json
+data/genuine/*/labels.csv
+data/genuine/*/keystrokes.csv
+data/genuine/*/imu.csv
+data/genuine/*/events.csv
+
+# Impostor recordings
+data/impostors/*/*/world_timestamps.csv
+data/impostors/*/*/template.csv
+data/impostors/*/*/scene_camera.json
+data/impostors/*/*/info.json
+data/impostors/*/*/labels.csv
+data/impostors/*/*/keystrokes.csv
+data/impostors/*/*/le_*.csv
+data/impostors/*/*/imu.csv
+data/impostors/*/*/events.csv
