@@ -77,7 +77,13 @@ utils/                 metrics, augmentation, plotting and summary tables
 
 ## Reproducing the results
 
-Requirements: Python 3 with `numpy`, `pandas`, `scipy`, `scikit-learn`, `statsmodels`, `matplotlib`, `seaborn` and `pyyaml`. The `experiment/` app also needs the packages in `experiment/requirements.txt`.
+Requirements: Python 3.12 and the pinned packages in `requirements.txt`. Results were produced with these versions; other versions, especially of scikit-learn, may give slightly different numbers.
+
+```bash
+pip install -r requirements.txt
+```
+
+The recording app in `experiment/` (only needed to collect new data with a Neon tracker) has its own `experiment/requirements.txt`.
 
 The per-attempt features (`agg_session.csv`) are already in `data/` and `data_resampled/`, so the experiments can be run directly. Run the commands from the repository root. Outputs go to `results/` (not committed): metrics in `results/metrics/`, Markdown tables in `results/tables/`, figures in `results/plots/`.
 

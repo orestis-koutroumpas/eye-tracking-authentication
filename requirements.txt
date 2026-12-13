@@ -1,0 +1,11 @@
+# Analysis dependencies (preprocessing, experiments, tables, plots).
+# Pinned to the versions used to produce the paper's results (Python 3.12).
+# The recording app in experiment/ has its own experiment/requirements.txt.
+numpy==1.26.4
+pandas==2.2.3
+scipy==1.15.2
+scikit-learn==1.6.1
+statsmodels==0.15.0
+matplotlib==3.10.1
+seaborn==0.13.2
+PyYAML==6.0.2
