@@ -112,20 +112,6 @@ python familiarity/wilcoxon_familiarity.py --all-models
 python utils/summary_tables.py --tag fam_effect
 ```
 
-## Citation
-
-If you use this code or data, please cite the paper (citation will be updated on publication) and the archived release:
-
-```bibtex
-@misc{koutroumpas2026eyetracking,
-  author       = {Koutroumpas, Orestis},
-  title        = {Passive Eye-Movement Biometrics for Credential-Entry Authentication Under Scarce Enrollment: A Single-Subject Feasibility Study},
-  year         = {2026},
-  howpublished = {Zenodo},
-  doi          = {10.5281/zenodo.24628564}
-}
-```
-
 ## License
 
 Released under the [MIT License](LICENSE).
