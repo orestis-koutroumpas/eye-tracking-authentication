@@ -115,4 +115,4 @@ python utils/summary_tables.py --tag fam_effect
 ## License
 
 - **Code:** [MIT License](LICENSE).
-- **Data** (`data/`, `data_resampled/`): [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). You may share and adapt the data for any purpose, provided you give appropriate credit.
+- **Data:** [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
