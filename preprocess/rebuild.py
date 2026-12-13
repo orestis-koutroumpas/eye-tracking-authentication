@@ -6,7 +6,7 @@ recording's processed fixations.csv, saccades.csv, blinks.csv); what a
 lower-rate device would measure of them is recomputed:
 
   timing     : each event's start and end are moved to the first device sample
-               at or after them (device grid of preprocess/resample.py), so
+               at or after them (device grid of downsample/resample.py), so
                durations become multiples of the sampling period. At 200 Hz
                the times are unchanged.
   fixations  : survive if they still span >= ``min_fixation_ms`` and contain
@@ -27,7 +27,7 @@ Only events listed in the processed CSVs are used: the original preprocessing
 (filters.drop_rows) removed events touching the excluded credential-note
 samples but left their labels on the gaze samples.
 
-Importable helper (driven by resample_data.py and preprocess/validate.py):
+Importable helper (driven by downsample/resample_data.py and downsample/validate.py):
     from preprocess.rebuild import rebuild_events
 
     gaze_f, fixations, saccades, blinks = rebuild_events(gaze_f, vendor, hz, cfg, clock)

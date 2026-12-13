@@ -3,7 +3,7 @@ Build one feature dataset per sampling frequency.
 
 For every recording in ``--src`` (genuine/<session>/ and
 impostors/<user>/<session>/) and every frequency, the 200 Hz gaze and
-eye-state streams are downsampled (preprocess/resample.py), fixations,
+eye-state streams are downsampled (downsample/resample.py), fixations,
 saccades and blinks are rebuilt (preprocess/rebuild.py), the CSVs are written
 to ``--out/<f>hz/`` with the same folder layout, and the existing feature
 code (extract_features + aggregate_recording) produces ``agg_session.csv``.

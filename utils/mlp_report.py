@@ -1,7 +1,7 @@
 """
 Collect every MLP number the paper needs into one Markdown file.
 
-Reads the merged CSVs (after utils/merge_results.py) and writes
+Reads the Setting A / B metric CSVs in results/metrics/ and writes
 ``results/tables/mlp_report.md`` with:
   1. Setting A: MLP vs RBF SVM, all metrics, mean [95% CI];
   2. Setting B: MLP per ratio, all metrics, plus the RBF SVM EER;

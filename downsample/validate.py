@@ -29,7 +29,7 @@ from scipy.stats import pearsonr, spearmanr
 
 from preprocess.rebuild import START, END, rebuild_events
 from downsample.resample import device_clock
-from resample_data import GAZE_COLS, recordings
+from downsample.resample_data import GAZE_COLS, recordings
 
 WINDOWS_MS = [5, 10, 15, 20, 25, 30, 40]   # 5 ms = one 200 Hz sample = raw velocity
 TIME_TOL_NS = 100_000                       # 0.1 ms: re-timing moves times by clock jitter (µs)
